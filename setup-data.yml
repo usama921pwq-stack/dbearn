@@ -1,0 +1,26 @@
+name: Setup data (default settings + admin)
+# Run AFTER the backend is deployed. Fills default settings once, and (optionally) makes an e-mail an admin.
+on:
+  workflow_dispatch:
+    inputs:
+      admin_email:
+        description: 'E-mail of the account that should become admin (sign up in the app first). Leave empty to skip.'
+        required: false
+        default: ''
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    env:
+      GOOGLE_APPLICATION_CREDENTIALS: ${{ github.workspace }}/key.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Service account key
+        run: echo "${{ secrets.FIREBASE_SERVICE_ACCOUNT_B64 }}" | base64 -d > key.json
+      - run: cd functions && npm install
+      - name: Default settings (only if empty)
+        run: node scripts/seed.js
+      - name: Make admin
+        if: ${{ inputs.admin_email != '' }}
+        run: node scripts/set-admin.js "${{ inputs.admin_email }}"

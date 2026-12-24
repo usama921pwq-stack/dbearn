@@ -1,0 +1,82 @@
+name: Build website + web app + APK
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Create Flutter project (Android + Web) and copy our code
+        run: |
+          flutter create --org com.dbearn --project-name app --platforms=android,web app
+          cp -r lib/. app/lib/
+          cp pubspec.yaml app/pubspec.yaml
+          rm -f app/test/widget_test.dart
+      - name: Firebase config for Android
+        run: echo "${{ secrets.GOOGLE_SERVICES_JSON_B64 }}" | base64 -d > app/android/app/google-services.json
+      - name: Patch Android (AdMob id, minSdk, Firebase plugin)
+        working-directory: app
+        run: |
+          flutter pub get
+          ADMOB_APP_ID="${{ secrets.ADMOB_APP_ID }}" dart ../tools/patch_android.dart .
+      - name: Build Android APK
+        working-directory: app
+        run: flutter build apk --release --dart-define=API_URL=${{ secrets.API_URL }}
+      - name: Web manifest (installable web app)
+        run: |
+          python3 - <<'PY'
+          import json
+          p="app/web/manifest.json"; m=json.load(open(p))
+          m.update(name="DB EARN", short_name="DB EARN", description="Daily rewards app", background_color="#0a0a0a", theme_color="#0a0a0a")
+          json.dump(m,open(p,"w"),indent=2)
+          PY
+      - name: Build web app
+        working-directory: app
+        run: |
+          flutter build web --release --base-href "/${{ github.event.repository.name }}/app/" \
+            --dart-define=API_URL=${{ secrets.API_URL }} \
+            --dart-define=FB_API_KEY=${{ secrets.FB_API_KEY }} \
+            --dart-define=FB_APP_ID=${{ secrets.FB_APP_ID }} \
+            --dart-define=FB_SENDER_ID=${{ secrets.FB_SENDER_ID }} \
+            --dart-define=FB_PROJECT_ID=${{ secrets.FB_PROJECT_ID }} \
+            --dart-define=FB_AUTH_DOMAIN=${{ secrets.FB_AUTH_DOMAIN }} \
+            --dart-define=FB_STORAGE_BUCKET=${{ secrets.FB_STORAGE_BUCKET }}
+      - name: Assemble the site (landing page + app + APK)
+        env:
+          GSC_TOKEN: ${{ vars.GSC_TOKEN }}
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          SITE="https://$OWNER.github.io/${{ github.event.repository.name }}"
+          mkdir -p site/app site/downloads
+          cp -r landing/. site/
+          cp -r app/build/web/. site/app/
+          cp app/build/app/outputs/flutter-apk/app-release.apk site/downloads/db-rewards.apk
+          sed -i "s|__SITE_URL__|$SITE|g" site/index.html site/sitemap.xml site/robots.txt
+          if [ -n "$GSC_TOKEN" ]; then sed -i "s|__GSC_TOKEN__|$GSC_TOKEN|g" site/index.html; else sed -i '/__GSC_TOKEN__/d' site/index.html; fi
+          touch site/.nojekyll
+      - uses: actions/upload-artifact@v4
+        with: { name: DB-Rewards-APK, path: app/build/app/outputs/flutter-apk/app-release.apk }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
