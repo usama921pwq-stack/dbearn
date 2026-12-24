@@ -15,11 +15,8 @@ void main(List<String> a) {
   }
   m = m.replaceAll(RegExp(r'android:label="[^"]*"'), 'android:label="DB EARN"');
   mf.writeAsStringSync(m);
-  for (final n in ['build.gradle.kts', 'build.gradle']) {
-    final f = File('$dir/android/app/$n');
-    if (!f.existsSync()) continue;
-    f.writeAsStringSync(f.readAsStringSync().replaceAll('flutter.minSdkVersion', '23'));   // Firebase needs minSdk 23
-  }
+  // Release builds use R8: keep WorkManager's database, or the app crashes on start (AdMob).
+  File('$dir/android/app/proguard-rules.pro').writeAsStringSync('-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }\n', mode: FileMode.append);
   // Firebase: google-services Gradle plugin (only if google-services.json was added)
   if (File('$dir/android/app/google-services.json').existsSync()) {
     void addPlugin(File f, bool kts, bool inSettings) {
