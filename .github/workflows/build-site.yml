@@ -27,14 +27,25 @@ jobs:
           rm -f app/test/widget_test.dart
       - name: Firebase config for Android
         run: echo "${{ secrets.GOOGLE_SERVICES_JSON_B64 }}" | base64 -d > app/android/app/google-services.json
+      - name: Signing key
+        run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > app/android/app/upload.jks
       - name: Patch Android (AdMob id, minSdk, Firebase plugin)
         working-directory: app
         run: |
           flutter pub get
           ADMOB_APP_ID="${{ secrets.ADMOB_APP_ID }}" dart ../tools/patch_android.dart .
       - name: Build Android APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         working-directory: app
         run: flutter build apk --release --dart-define=API_URL=${{ secrets.API_URL }}
+      - name: Build Play Store bundle (AAB)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        working-directory: app
+        run: flutter build appbundle --release --dart-define=API_URL=${{ secrets.API_URL }}
+      - uses: actions/upload-artifact@v4
+        with: { name: play-store-aab, path: app/build/app/outputs/bundle/release/app-release.aab }
       - name: Web manifest (installable web app)
         run: |
           python3 - <<'PY'
