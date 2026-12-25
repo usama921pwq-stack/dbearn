@@ -1,4 +1,4 @@
-import { HttpsError, verifyUser } from './auth.js';
+import { HttpsError, verifyUser, account, accessToken } from './auth.js';
 import { firestore } from './db.js';
 import game from './game.js';
 import money, { admobSSV } from './money.js';
@@ -23,9 +23,22 @@ const cors = {
 };
 const reply = (body, status = 200) => Response.json(body, { status, headers: cors });
 
+// GET /health : says which setup step is broken. Never returns any part of the key.
+async function health(env) {
+  const raw = env.FIREBASE_SERVICE_ACCOUNT;
+  if (!raw) return { step: 'secret', problem: 'FIREBASE_SERVICE_ACCOUNT is missing' };
+  let sa;
+  try { sa = account(env); } catch { return { step: 'secret', problem: 'Value is not valid JSON. Paste the whole file, from { to }' }; }
+  if (!sa.private_key || !sa.client_email || !sa.project_id) return { step: 'secret', problem: 'Wrong file. Use the service account key, not google-services.json' };
+  try { await accessToken(env); } catch (e) { return { step: 'google login', problem: String(e.message).slice(0, 200) }; }
+  try { await firestore(env).collection('users').limit(1).get(); } catch (e) { return { step: 'database', problem: String(e.message).slice(0, 300) }; }
+  return { step: 'done', problem: null, project: sa.project_id };
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
+    if (request.method === 'GET' && new URL(request.url).pathname === '/health') return reply(await health(env));
     try {
       const url = new URL(request.url), name = url.pathname.slice(1);
       if (request.method === 'GET' && name === 'admobSSV') return await admobSSV(url, firestore(env));
