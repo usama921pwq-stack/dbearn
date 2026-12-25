@@ -96,7 +96,7 @@ class Btn extends StatelessWidget {
           child: Container(
             width: wide ? double.infinity : null,
             padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
-            alignment: Alignment.center,
+            alignment: wide ? Alignment.center : null,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: Colors.white24),
