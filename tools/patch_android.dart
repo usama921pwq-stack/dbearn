@@ -17,6 +17,26 @@ void main(List<String> a) {
   mf.writeAsStringSync(m);
   // Release builds use R8: keep WorkManager's database, or the app crashes on start (AdMob).
   File('$dir/android/app/proguard-rules.pro').writeAsStringSync('-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }\n', mode: FileMode.append);
+  // Permanent signing key (upload.jks is written by the workflow from a secret).
+  final gradle = File('$dir/android/app/build.gradle.kts');
+  if (File('$dir/android/app/upload.jks').existsSync()) {
+    var g = gradle.readAsStringSync();
+    if (!g.contains('buildTypes {') || !g.contains('signingConfigs.getByName("debug")')) {
+      stderr.writeln('Signing: build.gradle.kts has an unexpected layout');
+      exit(1);
+    }
+    g = g.replaceFirst('buildTypes {', '''signingConfigs {
+        create("release") {
+            storeFile = file("upload.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "upload"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+
+    buildTypes {''').replaceFirst('signingConfigs.getByName("debug")', 'signingConfigs.getByName("release")');
+    gradle.writeAsStringSync(g);
+  }
   // Firebase: google-services Gradle plugin (only if google-services.json was added)
   if (File('$dir/android/app/google-services.json').existsSync()) {
     void addPlugin(File f, bool kts, bool inSettings) {
