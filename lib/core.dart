@@ -85,28 +85,59 @@ class BC {
 }
 
 /// 3D glossy button
-class Btn extends StatelessWidget {
+/// Button: reacts to the finger at once and shows a spinner while the server works.
+class Btn extends StatefulWidget {
   final String t; final VoidCallback? onTap; final BC bc; final bool wide;
   const Btn(this.t, this.onTap, {super.key, this.bc = BC.gold, this.wide = true});
   @override
-  Widget build(BuildContext c) => Opacity(
-        opacity: onTap == null ? .5 : 1,
-        child: GestureDetector(
-          onTap: onTap,
+  State<Btn> createState() => _BtnState();
+}
+
+class _BtnState extends State<Btn> {
+  bool busy = false, down = false;
+
+  Future<void> tap() async {
+    if (busy) return;
+    final dynamic r = (widget.onTap as dynamic)();
+    if (r is! Future) return;
+    setState(() => busy = true);
+    try { await r; } finally { if (mounted) setState(() => busy = false); }
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final off = widget.onTap == null, bc = widget.bc;
+    final label = Text(widget.t, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: bc.fg, fontSize: 15));
+    return Opacity(
+      opacity: off ? .5 : 1,
+      child: GestureDetector(
+        onTap: off ? null : tap,
+        onTapDown: (_) => setState(() => down = true),
+        onTapUp: (_) => setState(() => down = false),
+        onTapCancel: () => setState(() => down = false),
+        child: AnimatedScale(
+          scale: down ? .94 : 1,
+          duration: const Duration(milliseconds: 80),
           child: Container(
-            width: wide ? double.infinity : null,
+            width: widget.wide ? double.infinity : null,
             padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
-            alignment: wide ? Alignment.center : null,
+            alignment: widget.wide ? Alignment.center : null,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: Colors.white24),
               gradient: LinearGradient(colors: bc.c, begin: Alignment.topCenter, end: Alignment.bottomCenter),
               boxShadow: [BoxShadow(color: bc.s, offset: const Offset(0, 4)), const BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 8))],
             ),
-            child: Text(t, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: bc.fg, fontSize: 15)),
+            // Stack keeps the button size the same while the spinner shows
+            child: Stack(alignment: Alignment.center, children: [
+              Opacity(opacity: busy ? 0 : 1, child: label),
+              if (busy) SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: bc.fg)),
+            ]),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 class Glass extends StatelessWidget {
