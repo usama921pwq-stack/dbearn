@@ -109,9 +109,13 @@ async function emailForPhone({ data, db, env }) {
 }
 
 async function requestReset({ data, db }) {
-  const u = await byPhone(db, data.phone);
+  const email = String(data.email || '').trim().slice(0, 120);
+  let u = data.phone ? await byPhone(db, data.phone) : null;
+  for (const e of email ? [email.toLowerCase(), email] : []) {
+    u = u || (await db.collection('users').where('email', '==', e).limit(1).get()).docs[0];
+  }
   // same answer either way, so nobody can test which numbers have accounts
-  if (u) await db.doc('resets/' + u.id).set({ phone: u.data().phone, name: u.data().name, at: Date.now() });
+  if (u) await db.doc('resets/' + u.id).set({ phone: u.data().phone || '', email: u.data().email || '', name: u.data().name, at: Date.now() });
   return { ok: true };
 }
 
@@ -173,7 +177,23 @@ async function adminSupport({ auth, data, db }) {
   return { ok: true };
 }
 
+async function deleteAccount({ auth, db, env }) {
+  if (!auth) throw new HttpsError('unauthenticated', 'Login required');
+  if (isAdmin(auth)) throw new HttpsError('failed-precondition', 'Admin account cannot be deleted here');
+  const uid = auth.uid, ref = db.doc('users/' + uid), u = (await ref.get()).data() || {};
+  const b = db.batch();
+  for (const c of ['users/' + uid + '/activity', 'referrals/' + uid + '/friends']) (await db.collection(c).limit(2000).get()).docs.forEach((d) => b.delete(d.ref));
+  (await db.collection('support').where('uid', '==', uid).get()).docs.forEach((d) => b.delete(d.ref));
+  for (const p of ['users/' + uid, 'leaderboard/' + uid, 'resets/' + uid]) b.delete(db.doc(p));
+  if (u.code) b.delete(db.doc('codes/' + u.code));
+  if (u.refBy) b.delete(db.doc('referrals/' + u.refBy + '/friends/' + uid));
+  await b.commit();
+  await authApi(env, 'delete', { localId: uid });
+  return { ok: true };
+}
+
 export default {
+  deleteAccount,
   adminUser, adminConfig, adminPromo, adminIp, adminDecide, adminResets, adminSetPassword, adminSupport,
   emailForPhone, requestReset, sendSupport,
 };
