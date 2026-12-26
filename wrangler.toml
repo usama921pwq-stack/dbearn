@@ -1,0 +1,13 @@
+name = "dbearn-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[ai]
+binding = "AI"
+
+[vars]
+AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
+
+# run the Worker close to the database (fewer slow round trips)
+[placement]
+mode = "smart"
