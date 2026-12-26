@@ -38,12 +38,12 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         working-directory: app
-        run: flutter build apk --release --dart-define=API_URL=${{ secrets.API_URL }}
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=API_URL=${{ secrets.API_URL }} --dart-define=BUILD=${{ github.run_number }}
       - name: Build Play Store bundle (AAB)
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         working-directory: app
-        run: flutter build appbundle --release --dart-define=API_URL=${{ secrets.API_URL }}
+        run: flutter build appbundle --release --build-number=${{ github.run_number }} --dart-define=STORE=play --dart-define=API_URL=${{ secrets.API_URL }} --dart-define=BUILD=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with: { name: play-store-aab, path: app/build/app/outputs/bundle/release/app-release.aab }
       - name: Web manifest (installable web app)
@@ -58,7 +58,7 @@ jobs:
         working-directory: app
         run: |
           flutter build web --release --base-href "/${{ github.event.repository.name }}/app/" \
-            --dart-define=API_URL=${{ secrets.API_URL }} \
+            --dart-define=API_URL=${{ secrets.API_URL }} --dart-define=BUILD=${{ github.run_number }} \
             --dart-define=FB_API_KEY=${{ secrets.FB_API_KEY }} \
             --dart-define=FB_APP_ID=${{ secrets.FB_APP_ID }} \
             --dart-define=FB_SENDER_ID=${{ secrets.FB_SENDER_ID }} \
