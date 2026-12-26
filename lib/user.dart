@@ -139,7 +139,7 @@ class _EarnState extends State<EarnTab> {
         final td = DateTime.now().toUtc().toIso8601String().substring(0, 10), yd = DateTime.now().toUtc().subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
         final today = x.u['stkDay'] == td, st = (today || x.u['stkDay'] == yd) ? n0(x.u['stk']) : 0, len = sk.length, doneN = today ? ((st - 1) % len + 1) : (st % len);
         final m = x.left('mining');
-        final tiles = lst(s['tiles']).where((t) => on(t['on']) && !((x.cash || !adsSupported || (x.s['ads'] as Map?)?['rewardOn'] == false) && t['k'] == 'Ad')).toList();
+        final tiles = lst(s['tiles']).where((t) => on(t['on']) && !((x.cash || (x.s['ads'] as Map?)?['rewardOn'] == false) && t['k'] == 'Ad')).toList();
         return ListView(children: [
           if (on(feat['checkin'])) Glass(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [h('📅 Daily Check-in'), Chip(label: Text('🔥 $st day streak'))]),
@@ -156,12 +156,13 @@ class _EarnState extends State<EarnTab> {
           ])),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.15, children: tiles.map((t) {
+            child: GridView.extent(maxCrossAxisExtent: 240, padding: EdgeInsets.zero, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 1.15, children: tiles.map((t) {
               final k = '${t['k']}', custom = t['custom'] == true, key = custom ? 'c_$k' : k.toLowerCase();
               final left = k == 'Ad' ? x.left('ad') : x.left(key), locked = left > 0;
               final cs = cols[k] ?? const [Color(0xFF0EA5E9), Color(0xFF6366F1)];
               return GestureDetector(
                 onTap: () {
+                  if (k == 'Ad' && !adsSupported) { snack(c, 'Rewarded ads Android app mein chalti hain. APK install karein.'); return; }
                   if (k == 'Ad') return locked ? snack(c, 'Ads open in ${fmt(left)}') : adsDialog(c, x);
                   if (locked && x.pass == 0) return snack(c, '${t['n']} opens in ${fmt(left)} · or watch ads for an Extra Play pass');
                   custom ? claim('custom', k) : openGame(c, k, x);
@@ -353,6 +354,15 @@ class _ProfileState extends State<ProfileTab> {
         ListTile(leading: iconBadge('❓', const Color(0xFF0EA5E9)), title: const Text('Help & FAQ'), trailing: const Icon(Icons.chevron_right), onTap: () => showDialog(context: c, builder: (_) => AlertDialog(title: const Text('❓ Help & FAQ'), content: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: lst(x.s['faq']).map((f) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('${f['q']}\n${f['a']}'))).toList()))))),
         ListTile(leading: iconBadge('📋', const Color(0xFF0EA5E9)), title: const Text('Privacy & Policies'), trailing: const Icon(Icons.chevron_right), onTap: () => showDialog(context: c, builder: (_) => AlertDialog(content: SingleChildScrollView(child: Text(policyFor(x.cash)))))),
         ListTile(leading: iconBadge('⭐', const Color(0xFFEAB308)), title: const Text('Rate 5 Stars'), onTap: () => snack(c, 'Thanks for 5 stars! ⭐⭐⭐⭐⭐')),
+        ListTile(leading: iconBadge('🌐', const Color(0xFF0EA5E9)), title: const Text('Privacy Policy (web)'), onTap: () => openLink(c, '$kSite/privacy.html')),
+        ListTile(leading: iconBadge('🗑', const Color(0xFF7F1D1D)), title: const Text('Delete my account'), onTap: () => showDialog(context: c, builder: (dc) => AlertDialog(
+          title: const Text('Delete account?'),
+          content: const Text('Your profile, coins, history and support messages will be permanently deleted.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dc), child: const Text('Cancel')),
+            TextButton(onPressed: () async { Navigator.pop(dc); final r = await call(c, 'deleteAccount'); if (r != null) await auth.signOut(); }, child: const Text('Delete', style: TextStyle(color: Colors.redAccent))),
+          ],
+        ))),
         ListTile(leading: iconBadge('🚪', const Color(0xFFE11D48)), title: const Text('Logout'), onTap: auth.signOut),
       ])),
     ]);
@@ -373,10 +383,10 @@ class ShopTab extends StatelessWidget {
         if (items.isEmpty) mu('Shop is empty'),
         ...List.generate(items.length, (i) {
           final it = items[i], can = x.bal >= n0(it['cost']);
-          return ListTile(contentPadding: EdgeInsets.zero, leading: iconBadge('${it['ic'] ?? '✨'}', const Color(0xFF7E22CE)), title: Text('${it['n']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: mu(it['type'] == 'pass' ? '+${it['val'] ?? 1} Extra Play pass' : 'Profile title ${it['val']}'), trailing: Btn('${it['cost']} DB', () async { final r = await call(c, 'buyItem', {'i': i}); if (r != null) snack(c, '✅ Bought ${it['n']}'); }, wide: false, bc: can ? BC.green : BC.grey));
+          return ListTile(contentPadding: EdgeInsets.zero, leading: iconBadge('${it['ic'] ?? '✨'}', const Color(0xFF7E22CE)), title: Text('${it['n']}', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: mu(it['type'] == 'pass' ? 'Instantly unlocks all games, ads and mining' : 'Profile title ${it['val']}'), trailing: Btn('${it['cost']} DB', () async { final r = await call(c, 'buyItem', {'i': i}); if (r != null) snack(c, '✅ Bought ${it['n']}'); }, wide: false, bc: can ? BC.green : BC.grey));
         }),
       ])),
-      Glass(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [h('🎟️ Extra Play passes: ${x.pass}'), mu(adsSupported ? 'Passes also come from watching optional ads (Earn tab). A pass lets you play one game again before its 24h timer ends.' : 'A pass lets you play one game again before its 24h timer ends. Ads (and ad passes) are in the Android app.')])),
+      Glass(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [h('🎟️ Extra Play passes: ${x.pass}'), mu('Buying an Extra Play Pass here removes every 24h timer at once. Passes earned from ads replay one game.')])),
     ]);
   }
 }
