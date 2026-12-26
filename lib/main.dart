@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'admin.dart';
 import 'ads.dart';
 import 'core.dart';
+import 'update.dart';
 import 'user.dart';
 
 void main() async {
@@ -20,6 +21,7 @@ class App extends StatelessWidget {
   const App({super.key});
   @override
   Widget build(BuildContext c) => MaterialApp(
+        builder: (c, child) => UpdateGate(child!),
         title: 'DB EARN',
         debugShowCheckedModeBanner: false,
         theme: ThemeData.dark().copyWith(
@@ -72,7 +74,8 @@ class AuthPage extends StatefulWidget {
   State<AuthPage> createState() => _AuthPageState();
 }
 class _AuthPageState extends State<AuthPage> {
-  bool signup = false, agree = false, busy = false;
+  bool signup = false, agree = false, busy = false, byPhone = true;
+  String num0(String v) => v.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '');
   Map<String, dynamic> st = {}; StreamSubscription? sub;
   bool get cash => kCashEnabled && st['mode'] == 'cash';
   @override
@@ -88,8 +91,9 @@ class _AuthPageState extends State<AuthPage> {
     setState(() => busy = true);
     try {
       var e = id.text.trim();
-      if (!e.contains('@')) {
-        final r = await call(context, 'emailForPhone', {'phone': e});
+      if (byPhone) {
+        if (num0(phone.text).isEmpty) return snack(context, 'Enter your phone number');
+        final r = await call(context, 'emailForPhone', {'phone': cc + num0(phone.text)});
         if (r == null) return;
         e = r['email'] as String;
       }
@@ -106,10 +110,10 @@ class _AuthPageState extends State<AuthPage> {
     if (name.text.trim().isEmpty || phone.text.trim().isEmpty || pass.text.length < 6) return snack(context, 'Fill all fields (password min 6)');
     setState(() => busy = true);
     try {
-      final digits = (cc + phone.text.trim()).replaceAll(RegExp(r'\D'), '');
+      final digits = (cc + num0(phone.text)).replaceAll(RegExp(r'\D'), '');
       final mail = email.text.trim().isEmpty ? '$digits@phone.dbearn.app' : email.text.trim();   // phone-only accounts use a hidden login e-mail
       await auth.createUserWithEmailAndPassword(email: mail, password: pass.text);
-      final r = await call(context, 'onboard', {'name': name.text.trim(), 'phone': phone.text.trim(), 'cc': cc, 'email': email.text.trim(), 'ref': ref.text.trim()});
+      final r = await call(context, 'onboard', {'name': name.text.trim(), 'phone': num0(phone.text), 'cc': cc, 'email': email.text.trim(), 'ref': ref.text.trim()});
       if (r == null) await auth.currentUser?.delete();
     } on FirebaseAuthException catch (e) {
       snack(context, e.message ?? 'Sign up failed');
@@ -117,6 +121,18 @@ class _AuthPageState extends State<AuthPage> {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  Widget phoneRow() => Row(children: [
+        DropdownButton<int>(
+          value: ci,
+          menuMaxHeight: 360,
+          items: [for (var i = 0; i < kCountries.length; i++) DropdownMenuItem(value: i, child: Text('${kCountries[i][0]} ${kCountries[i][1]} (${kCountries[i][2]})'))],
+          selectedItemBuilder: (_) => [for (final k in kCountries) Center(child: Text('${k[0]} ${k[2]}'))],
+          onChanged: (v) => setState(() => ci = v!),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(hintText: '📞 Phone number'))),
+      ]);
 
   @override
   Widget build(BuildContext c) => Scaffold(
@@ -138,22 +154,18 @@ class _AuthPageState extends State<AuthPage> {
                 h(signup ? 'Create your account' : 'Welcome back'),
                 if (signup) ...[
                   TextField(controller: name, decoration: const InputDecoration(hintText: '👤 Full Name')), const SizedBox(height: 8),
-                  Row(children: [
-                    DropdownButton<int>(
-                      value: ci,
-                      menuMaxHeight: 360,
-                      items: [for (var i = 0; i < kCountries.length; i++) DropdownMenuItem(value: i, child: Text('${kCountries[i][0]} ${kCountries[i][1]} (${kCountries[i][2]})'))],
-                      selectedItemBuilder: (_) => [for (final k in kCountries) Center(child: Text('${k[0]} ${k[2]}'))],
-                      onChanged: (v) => setState(() => ci = v!),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(child: TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(hintText: '📞 Phone Number (no 0)'))),
-                  ]),
-                  const SizedBox(height: 8),
+                  phoneRow(), const SizedBox(height: 8),
                   TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: '✉️ Email (optional)')), const SizedBox(height: 8),
                   TextField(controller: ref, decoration: const InputDecoration(hintText: '🎁 Referral Code (Optional)')), const SizedBox(height: 8),
                 ] else ...[
-                  TextField(controller: id, decoration: const InputDecoration(hintText: '✉️ Email or 📞 +92300…')), const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(child: Btn('📞 Phone', () => setState(() => byPhone = true), bc: byPhone ? BC.blue : BC.grey)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Btn('✉️ Email', () => setState(() => byPhone = false), bc: byPhone ? BC.grey : BC.blue)),
+                  ]),
+                  const SizedBox(height: 14),
+                  if (byPhone) phoneRow() else TextField(controller: id, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: '✉️ Email')),
+                  const SizedBox(height: 8),
                 ],
                 TextField(controller: pass, obscureText: true, decoration: const InputDecoration(hintText: '🔒 Password')),
                 if (signup) CheckboxListTile(value: agree, onChanged: (v) => setState(() => agree = v!), contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, title: GestureDetector(onTap: () => showDialog(context: c, builder: (_) => AlertDialog(content: SingleChildScrollView(child: Text(policyFor(cash))))), child: const Text('I am 18+ and accept the Policies', style: TextStyle(fontSize: 13)))),

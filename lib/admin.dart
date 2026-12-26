@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'core.dart';
+import 'update.dart';
 import 'user.dart' show openLink;
 
 /// Admin panel. Opens automatically for accounts that have the "admin" claim (see README: scripts/set-admin.js).
@@ -44,27 +45,80 @@ class WithdrawTab extends StatelessWidget {
       );
 }
 
-class UsersTab extends StatelessWidget {
+class UsersTab extends StatefulWidget {
   const UsersTab({super.key});
   @override
-  Widget build(BuildContext c) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: db.collection('users').limit(200).snapshots(),
-        builder: (c, s) => ListView(children: (s.data?.docs ?? []).map((d) {
-          final u = d.data();
-          Future<void> act(String a, [int delta = 0]) => call(c, 'adminUser', {'uid': d.id, 'action': a, 'delta': delta});
-          return Glass(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${u['name']} ${u['susp'] == true ? '🚫' : ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
-            mu('${u['email']} · ${u['phone']} · ${u['bal']} DB · ${u['refs']} refs · active days ${u['actDays'] ?? 0} · IP ${u['ip']}'),
-            Wrap(spacing: 6, children: [
-              ActionChip(label: const Text('＋100'), onPressed: () => act('coins', 100)), ActionChip(label: const Text('－100'), onPressed: () => act('coins', -100)),
-              ActionChip(label: Text(u['susp'] == true ? 'Unsuspend' : '🚫 Suspend'), onPressed: () => act('suspend')),
-              ActionChip(label: const Text('♻️ Reset timers'), onPressed: () => act('reset')),
-              ActionChip(label: const Text('👑 VIP on/off'), onPressed: () => act('vip')),
-              ActionChip(label: const Text('🗑 Delete'), onPressed: () => showDialog(context: c, builder: (_) => AlertDialog(title: const Text('Delete this user?'), actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')), TextButton(onPressed: () { Navigator.pop(c); act('delete'); }, child: const Text('Delete'))]))),
-            ]),
-          ]));
-        }).toList()),
-      );
+  State<UsersTab> createState() => _UsersState();
+}
+class _UsersState extends State<UsersTab> {
+  final box = TextEditingController();
+  List<QueryDocumentSnapshot<Map<String, dynamic>>>? found; // null = not searching
+  bool busy = false;
+  late final latest = db.collection('users').limit(200).snapshots();
+
+  Future<void> search() async {
+    final q = box.text.trim();
+    if (q.isEmpty) return setState(() => found = null);
+    setState(() => busy = true);
+    final low = q.toLowerCase(), digits = q.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '');
+    final users = db.collection('users');
+    final res = await Future.wait([
+      users.where('email', isEqualTo: low).limit(20).get(),
+      users.where('phone', whereIn: [q, '+$digits', '+92$digits']).limit(20).get(),
+      users.where('name', isGreaterThanOrEqualTo: q).where('name', isLessThan: '$q\uf8ff').limit(20).get(),
+      users.limit(500).get(), // partial / any-case match
+    ]);
+    final all = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    for (var i = 0; i < res.length; i++) {
+      for (final d in res[i].docs) {
+        final u = d.data();
+        final hit = i < 3 || '${u['name']} ${u['email']}'.toLowerCase().contains(low) || (digits.length >= 4 && '${u['phone']}'.contains(digits));
+        if (hit) all[d.id] = d;
+      }
+    }
+    if (mounted) setState(() { found = all.values.toList(); busy = false; });
+  }
+
+  Widget card(BuildContext c, QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    final u = d.data();
+    final vip = '${u['title'] ?? ''}'.contains('VIP');
+    Future<void> act(String a, [int delta = 0]) async {
+      final r = await call(c, 'adminUser', {'uid': d.id, 'action': a, 'delta': delta});
+      if (r == null || !c.mounted) return;
+      snack(c, a == 'vip' ? (vip ? '${u['name']}: VIP OFF' : '${u['name']}: VIP ON 👑') : 'Done ✅');
+      if (found != null) await search();
+    }
+    return Glass(key: ValueKey(d.id), border: vip ? gold : null, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${u['name']} ${vip ? '👑' : ''} ${u['susp'] == true ? '🚫' : ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
+      mu('${u['email']} · ${u['phone']} · ${u['bal']} DB · ${u['refs']} refs · active days ${u['actDays'] ?? 0} · IP ${u['ip']}'),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        ActionChip(label: Text(vip ? '👑 VIP: ON' : 'VIP: OFF'), backgroundColor: vip ? const Color(0xFF15803D) : null, onPressed: () => act('vip')),
+        ActionChip(label: const Text('＋100'), onPressed: () => act('coins', 100)),
+        ActionChip(label: const Text('－100'), onPressed: () => act('coins', -100)),
+        ActionChip(label: Text(u['susp'] == true ? 'Unsuspend' : '🚫 Suspend'), onPressed: () => act('suspend')),
+        ActionChip(label: const Text('♻️ Reset timers'), onPressed: () => act('reset')),
+        ActionChip(label: const Text('🗑 Delete'), onPressed: () => showDialog(context: c, builder: (dc) => AlertDialog(title: const Text('Delete this user?'), actions: [
+          TextButton(onPressed: () => Navigator.pop(dc), child: const Text('Cancel')),
+          TextButton(onPressed: () { Navigator.pop(dc); act('delete'); }, child: const Text('Delete')),
+        ]))),
+      ]),
+    ]));
+  }
+
+  @override
+  Widget build(BuildContext c) => Column(children: [
+        Padding(padding: const EdgeInsets.all(12), child: TextField(
+          controller: box, onSubmitted: (_) => search(),
+          decoration: InputDecoration(hintText: '🔍 Name, email or phone', suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(icon: const Icon(Icons.search), onPressed: search),
+            IconButton(icon: const Icon(Icons.close), onPressed: () { box.clear(); setState(() => found = null); }),
+          ])),
+        )),
+        if (busy) const LinearProgressIndicator(),
+        Expanded(child: found != null
+            ? ListView(children: [if (found!.isEmpty) Center(child: mu('No user found')), for (final d in found!) card(c, d)])
+            : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: latest, builder: (c, s) => ListView(children: [for (final d in s.data?.docs ?? []) card(c, d)]))),
+      ]);
 }
 
 class SupportTab extends StatelessWidget {
@@ -93,42 +147,106 @@ class ConfigTab extends StatefulWidget {
   @override
   State<ConfigTab> createState() => _ConfigState();
 }
+/// Simple form: the admin only types words and numbers, never code.
 class _ConfigState extends State<ConfigTab> {
-  Map<String, dynamic>? cfg; final ctl = <String, TextEditingController>{}; final bools = <String, bool>{};
+  Map<String, dynamic>? d;
   @override
-  void initState() { super.initState(); load(); }
-  Future<void> load() async {
-    final d = (await db.doc('settings/app').get()).data() ?? {};
-    d.forEach((k, v) { if (v is bool) { bools[k] = v; } else { ctl[k] = TextEditingController(text: v is String || v is num ? '$v' : const JsonEncoder.withIndent('  ').convert(v)); } });
-    if (mounted) setState(() => cfg = d);
+  void initState() {
+    super.initState();
+    db.doc('settings/app').get().then((x) { if (mounted) setState(() => d = x.data() ?? {}); });
   }
+
+  Map<String, dynamic> map(String k) => (d![k] ??= <String, dynamic>{}) as Map<String, dynamic>;
+  List list(String k) => (d![k] ??= []) as List;
+
+  Widget field(String label, Object? value, ValueChanged<String> set, {bool number = false, int lines = 1}) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: TextFormField(
+          initialValue: '${value ?? ''}', maxLines: lines,
+          keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : null,
+          decoration: InputDecoration(labelText: label),
+          onChanged: set,
+        ),
+      );
+  Widget numIn(String label, dynamic box, Object key) => field(label, box[key], (v) { final n = num.tryParse(v); if (n != null) box[key] = n; }, number: true);
+  Widget textIn(String label, dynamic box, Object key, {int lines = 1}) => field(label, box[key], (v) => box[key] = v, lines: lines);
+  Widget onOff(String label, bool value, ValueChanged<bool> set) => SwitchListTile(title: Text(label), value: value, onChanged: (v) => setState(() => set(v)));
+  bool isOn(Object? v) => v == true || v == 1;
+  Widget part(String title, List<Widget> children) => Glass(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [h(title), ...children]));
+
+  Future<void> push(String key, String who) async {
+    if (kBuild == 0) return snack(context, 'This build has no version number');
+    final play = key == 'minBuildPlay';
+    final ok = await showDialog<bool>(context: context, builder: (dc) => AlertDialog(
+      title: Text('Force $who to update?'),
+      content: Text(play
+          ? 'Press only after version $kBuild is LIVE on Play Store, or Play users will be locked out.'
+          : 'Every APK older than version $kBuild will be blocked until it is updated.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dc, false), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(dc, true), child: const Text('Yes, update')),
+      ],
+    ));
+    if (ok != true) return;
+    await db.doc('settings/app').set({key: kBuild}, SetOptions(merge: true));
+    if (!mounted) return;
+    setState(() => d![key] = kBuild);
+    snack(context, '✅ $who will now be asked to update');
+  }
+
   Future<void> save() async {
-    final out = <String, dynamic>{...bools};
+    final out = Map<String, dynamic>.from(d!)..remove('mode');
     try {
-      final md = ctl['mode']?.text.trim();
-      if (md != 'rewards' && md != 'cash') throw 'mode must be rewards or cash';
-      if (md == 'cash' && !kCashEnabled) throw 'Cash-out is switched off in this build (kCashEnabled = false)';
-      if (md == 'rewards' && RegExp(r'usd|cash|money|dollar', caseSensitive: false).hasMatch(ctl['name']?.text ?? '')) { if (mounted) snack(context, '⚠️ The app name promises money. Without cash-out Google Play can reject it as misleading. Rename it, e.g. DB EARN.'); }
-      cfg!.forEach((k, v) {
-        if (v is bool) return;
-        final t = ctl[k]!.text;
-        out[k] = v is num ? num.parse(t) : v is String ? t : jsonDecode(t);
-      });
-      await db.doc('settings/app').set(out);
-      if (mounted) snack(context, '✅ Saved — live for all users');
-    } catch (e) { if (mounted) snack(context, 'Check the format: $e'); }
+      await db.doc('settings/app').set(out, SetOptions(merge: true));
+      if (mounted) snack(context, '✅ Saved');
+    } catch (e) {
+      if (mounted) snack(context, 'Could not save: $e');
+    }
   }
+
   @override
   Widget build(BuildContext c) {
-    if (cfg == null) return const Center(child: CircularProgressIndicator());
-    return ListView(padding: const EdgeInsets.all(12), children: [
-      mu('mode: "rewards" = AdMob ads ON, no cash-out (policy-safe)  |  "cash" = cash-out ON, ALL ads OFF. Both together are never allowed by Google AdMob policy.'),
-      mu('Numbers, text and switches are normal fields. Lists (tiers, mile, pk, ot, banks, faq, streak, pool, tiles) are JSON: add or remove items by editing the list.'),
-      ...cfg!.keys.map((k) => cfg![k] is bool
-          ? SwitchListTile(title: Text(k), value: bools[k]!, onChanged: (v) => setState(() => bools[k] = v))
-          : Padding(padding: const EdgeInsets.only(top: 10), child: TextField(controller: ctl[k], maxLines: (cfg![k] is String || cfg![k] is num) ? 1 : 6, keyboardType: cfg![k] is num ? TextInputType.number : TextInputType.multiline, decoration: InputDecoration(labelText: k)))),
-      const SizedBox(height: 14), Btn('💾 Save settings', save, bc: BC.green),
-    ]);
+    if (d == null) return const Center(child: CircularProgressIndicator());
+    const coins = {
+      'bonus': 'Sign up bonus', 'mine': 'Mining coins (24h)', 'refBonus': 'Referral bonus', 'refDays': 'Days a friend must be active',
+      'allBonus': 'All games bonus', 'spinMin': 'Spin: minimum', 'spinMax': 'Spin: maximum', 'scratchMax': 'Scratch: maximum',
+      'chestMin': 'Chest: minimum', 'chestMax': 'Chest: maximum', 'catchPer': 'Coin Catcher: coins per catch',
+      'adSess': 'Ads for 1 Extra Play pass', 'ipMax': 'Accounts allowed per IP',
+    };
+    final streak = list('streak'), pool = list('poolDB'), faq = list('faq');
+    return SingleChildScrollView(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(children: [
+      part('📱 App', [
+        textIn('App name', d, 'name'),
+        onOff('🛠️ Maintenance mode', isOn(d!['maint']), (v) => d!['maint'] = v),
+        onOff('📢 Announcement', isOn(map('announce')['on']), (v) => map('announce')['on'] = v ? 1 : 0),
+        textIn('Announcement text', map('announce'), 'text', lines: 2),
+        onOff('💸 Top bar', isOn(map('soon')['on']), (v) => map('soon')['on'] = v ? 1 : 0),
+        textIn('Top bar text', map('soon'), 'text', lines: 2),
+      ]),
+      part('⬆️ App update', [
+        mu('This build: $kBuild. Use only after a code or design change, when the green build has finished. Coins and prices need no update.'),
+        const SizedBox(height: 10),
+        Btn('📲 Update APK users (now ${d!['minBuild'] ?? 0})', () => push('minBuild', 'APK users'), bc: BC.blue),
+        const SizedBox(height: 10),
+        Btn('▶️ Update Play Store users (now ${d!['minBuildPlay'] ?? 0})', () => push('minBuildPlay', 'Play Store users'), bc: BC.purple),
+      ]),
+      part('🪙 Coins and limits', [for (final e in coins.entries) numIn(e.value, d, e.key)]),
+      part('📅 Daily check-in', [for (var i = 0; i < streak.length; i++) numIn('Day ${i + 1}', streak, i)]),
+      part('🏆 Rank prizes', [for (var i = 0; i < pool.length; i++) numIn('Position ${i + 1}', pool, i)]),
+      part('🎮 Games on/off', [for (final t in list('tiles')) onOff('${t['ic']} ${t['n']}', isOn(t['on']), (v) => t['on'] = v ? 1 : 0)]),
+      part('🛍️ Shop', [for (final x in list('shop')) ...[textIn('${x['ic']} Item name', x, 'n'), numIn('Price (DB)', x, 'cost'), const SizedBox(height: 8)]]),
+      part('🪜 Levels', [for (final x in list('tiers')) ...[textIn('Level name', x, 'n'), numIn('Invites needed', x, 'r'), numIn('Mining multiplier', x, 'm'), const SizedBox(height: 8)]]),
+      part('🎯 Milestones', [for (final x in list('mile')) ...[numIn('Invites', x, 'r'), numIn('Reward (DB)', x, 'd'), const SizedBox(height: 8)]]),
+      part('❓ Help questions', [
+        for (final x in faq)
+          Column(key: ObjectKey(x), crossAxisAlignment: CrossAxisAlignment.end, children: [
+            textIn('Question', x, 'q'), textIn('Answer', x, 'a', lines: 3),
+            TextButton(onPressed: () => setState(() => faq.remove(x)), child: const Text('🗑 Remove')),
+          ]),
+        Btn('➕ Add question', () => setState(() => faq.add(<String, dynamic>{'q': '', 'a': ''})), bc: BC.blue),
+      ]),
+      Padding(padding: const EdgeInsets.all(12), child: Btn('💾 Save settings', save, bc: BC.green)),
+    ]));
   }
 }
 
