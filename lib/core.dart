@@ -222,7 +222,10 @@ const _polCommon = '''Accounts & data
 • You may request access to or deletion of your account and data by contacting support (California and other US residents included).
 
 Not affiliated with or endorsed by Google. This summary is not legal advice.''';
-String policyFor(bool cash) => '${cash ? _polCash : _polRewards}\n\n$_polCommon';
+const kSite = 'https://usama921pwq-stack.github.io/dbearn';
+const _polAds = 'Ads: this app shows Google AdMob ads. Rewarded ads are optional. Never click ads to earn and never ask others to. AdMob may use your device advertising ID.\n\n'
+    'Data and deletion: see $kSite/privacy.html. You can delete your account in Profile > Delete my account.';
+String policyFor(bool cash) => '${cash ? _polCash : _polRewards}\n\n$_polCommon\n\n$_polAds';
 
 /// "Cash-out coming soon" bar (text + on/off are edited by the admin in settings/app -> soon)
 Widget soonBar(Map<String, dynamic> s) {
