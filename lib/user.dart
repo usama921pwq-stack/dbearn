@@ -347,7 +347,7 @@ class _ProfileState extends State<ProfileTab> {
           mu('🔒 WhatsApp Support is for VIP members. Send your query above.'),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: db.collection('support').where('uid', isEqualTo: x.uid).snapshots(),
-          builder: (c, s) => Column(children: (s.data?.docs ?? []).map((d) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('${d['q']}'), subtitle: mu(d.data()['reply'] != null ? '💬 ${d['reply']}' : '⏳ Waiting for reply'))).toList()),
+          builder: (c, s) => Column(children: ([...?s.data?.docs]..sort((a, b) => ((b.data()['at'] ?? 0) as num).compareTo((a.data()['at'] ?? 0) as num))).map((d) => ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('${d['q']}'), subtitle: mu('🕒 ${fmtTime(d.data()['at'])}\n${d.data()['reply'] != null ? '💬 ${d['reply']}' : '⏳ Waiting for reply'}'))).toList()),
         ),
       ])),
       Glass(child: Column(children: [

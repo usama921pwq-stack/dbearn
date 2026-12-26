@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
@@ -23,24 +23,42 @@ String fmt(int ms) { final s = (ms / 1000).ceil(); return '${s ~/ 3600}h ${(s % 
 
 /// Calls the Worker server. Returns null (and shows the message) on error.
 Future<Map<String, dynamic>?> call(BuildContext c, String name, [Map<String, dynamic>? data]) async {
-  try {
-    final token = await auth.currentUser?.getIdToken();
-    final res = await http.post(
-      Uri.parse('$kApi/$name'),
-      headers: {'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'},
-      body: jsonEncode({'data': data ?? {}}),
-    ).timeout(const Duration(seconds: 25));
-    final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
-    if (body['error'] != null) {
-      if (c.mounted) snack(c, '${(body['error'] as Map)['message']}');
+  for (var attempt = 0; ; attempt++) {
+    try {
+      final token = await auth.currentUser?.getIdToken();
+      final res = await http.post(
+        Uri.parse('$kApi/$name'),
+        headers: {'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'},
+        body: jsonEncode({'data': data ?? {}}),
+      ).timeout(const Duration(seconds: 25));
+      final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+      if (body['error'] != null) {
+        if (c.mounted) snack(c, '${(body['error'] as Map)['message']}');
+        return null;
+      }
+      return Map<String, dynamic>.from((body['result'] ?? {}) as Map);
+    } catch (e) {
+      debugPrint('call $name failed: $e');
+      if (attempt == 0 && kRetry.contains(name)) {
+        await Future.delayed(const Duration(seconds: 1));
+        continue;
+      }
+      // the background IP check stays silent
+      if (name != 'whoami' && c.mounted) snack(c, 'Network error ($name). Check internet and try again.');
       return null;
     }
-    return Map<String, dynamic>.from((body['result'] ?? {}) as Map);
-  } catch (_) {
-    if (c.mounted) snack(c, 'Network error, try again');
-    return null;
   }
 }
+
+/// 26/12/2026 3:05 PM (viewer's local time)
+String fmtTime(Object? ms) {
+  if (ms is! num) return '';
+  final d = DateTime.fromMillisecondsSinceEpoch(ms.toInt());
+  return '${d.day}/${d.month}/${d.year} ${d.hour % 12 == 0 ? 12 : d.hour % 12}:${'${d.minute}'.padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
+}
+
+/// Safe to send twice: a dropped connection is retried once.
+const kRetry = {'whoami', 'emailForPhone', 'requestReset', 'adminResets'};
 
 /// ADS-ONLY BUILD: cash-out is locked OFF. Later set kCashEnabled = true (and remove ALL ads: Google forbids both together).
 const kCashEnabled = false;

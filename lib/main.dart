@@ -187,24 +187,22 @@ class ForgotSheet extends StatefulWidget {
 }
 class _ForgotState extends State<ForgotSheet> {
   final id = TextEditingController();
-  bool busy = false;
+  bool busy = false, byPhone = true;
+  int ci = 0;
 
   @override
   void dispose() { id.dispose(); super.dispose(); }
 
+  /// Every request goes to the admin panel (Reset tab). No OTP, no email link.
   Future<void> send() async {
-    final v = id.text.trim();
-    if (v.isEmpty) return;
+    var v = id.text.trim();
+    if (byPhone) v = v.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^0+'), '');
+    if (v.isEmpty) return snack(context, byPhone ? 'Enter your phone number' : 'Enter your email');
     setState(() => busy = true);
-    if (v.contains('@')) {
-      try { await auth.sendPasswordResetEmail(email: v); } catch (_) {}
-      if (mounted) { snack(context, 'If an account exists, a reset link was sent to your email.'); Navigator.pop(context); }
-      return;
-    }
-    final r = await call(context, 'requestReset', {'phone': v.replaceAll(' ', '')});
+    final r = await call(context, 'requestReset', byPhone ? {'phone': kCountries[ci][2] + v} : {'email': v});
     if (!mounted) return;
     if (r == null) return setState(() => busy = false);
-    snack(context, 'Request sent. Admin will send a new password to your registered number.');
+    snack(context, 'Request sent to admin. If the account exists, admin will send you a new password.');
     Navigator.pop(context);
   }
 
@@ -213,9 +211,26 @@ class _ForgotState extends State<ForgotSheet> {
         padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(c).viewInsets.bottom + 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           h('🔐 Forgot password'),
-          mu('Enter your email, or your phone with country code (+92300…).'), const SizedBox(height: 8),
-          TextField(controller: id, decoration: const InputDecoration(hintText: '✉️ Email / 📞 Phone')), const SizedBox(height: 10),
-          Btn(busy ? '…' : '📩 Send request', busy ? null : send, bc: BC.green),
+          Row(children: [
+            Expanded(child: Btn('📞 Phone', () => setState(() { byPhone = true; id.clear(); }), bc: byPhone ? BC.blue : BC.grey)),
+            const SizedBox(width: 10),
+            Expanded(child: Btn('✉️ Email', () => setState(() { byPhone = false; id.clear(); }), bc: byPhone ? BC.grey : BC.blue)),
+          ]),
+          const SizedBox(height: 14),
+          Row(children: [
+            if (byPhone) ...[
+              DropdownButton<int>(
+                value: ci, menuMaxHeight: 360,
+                items: [for (var i = 0; i < kCountries.length; i++) DropdownMenuItem(value: i, child: Text('${kCountries[i][0]} ${kCountries[i][1]} (${kCountries[i][2]})'))],
+                selectedItemBuilder: (_) => [for (final k in kCountries) Center(child: Text('${k[0]} ${k[2]}'))],
+                onChanged: (v) => setState(() => ci = v!),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(child: TextField(controller: id, keyboardType: byPhone ? TextInputType.phone : TextInputType.emailAddress, decoration: InputDecoration(hintText: byPhone ? '📞 Phone number' : '✉️ Email'))),
+          ]),
+          const SizedBox(height: 12),
+          Btn('📩 Send request', busy ? null : send, bc: BC.green),
         ]),
       );
 }

@@ -129,7 +129,7 @@ class SupportTab extends StatelessWidget {
         builder: (c, s) => ListView(children: (s.data?.docs ?? []).map((d) {
           final r = TextEditingController();
           return Glass(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${d['name']}', style: const TextStyle(fontWeight: FontWeight.w800)), Text('${d['q']}'),
+            Text('${d['name']}', style: const TextStyle(fontWeight: FontWeight.w800)), Text('${d['q']}'), mu('🕒 ${fmtTime(d.data()['at'])}'),
             if (d.data()['reply'] != null) mu('✅ Replied: ${d['reply']}'),
             TextField(controller: r, decoration: const InputDecoration(hintText: 'Write a reply')),
             Row(children: [
@@ -327,7 +327,7 @@ class _ResetState extends State<ResetTab> {
         if (list.isEmpty) mu('No password requests'),
         for (final x in list)
           Glass(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${x['name']} · ${x['phone']}'), const SizedBox(height: 8),
+            Text('${x['name']} · ${x['phone']}'), mu('${x['email'] ?? ''}  🕒 ${fmtTime(x['at'])}'), const SizedBox(height: 8),
             if (done['${x['uid']}'] == null)
               Btn('♻️ New password', () => make('${x['uid']}'))
             else ...[
