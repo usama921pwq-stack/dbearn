@@ -57,7 +57,7 @@ jobs:
       - name: Build web app
         working-directory: app
         run: |
-          flutter build web --release --base-href "/${{ github.event.repository.name }}/app/" \
+          flutter build web --release --base-href "/app/" \
             --dart-define=API_URL=${{ secrets.API_URL }} --dart-define=BUILD=${{ github.run_number }} \
             --dart-define=FB_API_KEY=${{ secrets.FB_API_KEY }} \
             --dart-define=FB_APP_ID=${{ secrets.FB_APP_ID }} \
@@ -70,7 +70,7 @@ jobs:
           GSC_TOKEN: ${{ vars.GSC_TOKEN }}
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          SITE="https://$OWNER.github.io/${{ github.event.repository.name }}"
+          SITE="https://dbearn.com"
           mkdir -p site/app site/downloads
           cp -r landing/. site/
           cp -r app/build/web/. site/app/
