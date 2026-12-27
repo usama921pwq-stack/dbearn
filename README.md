@@ -39,6 +39,7 @@ The seed name is "DB EARN": a name with "USD"/"cash" in rewards mode can be reje
 
 ## Not finished / known limits
 - Not compiled or run in this environment: expect small fixes on first `flutter run` / deploy.
+deploy retry
 - Phone accounts log in through a hidden e-mail (`<digits>@phone.dbearn.app`); phone login needs the number in +CC format, e.g. `+923001234567`.
 - Screenshot upload in Support, deep-link referral (`?ref=` is shown in the link but the app does not open from it yet), push notifications and 2FA are placeholders. Set `appLink` in `lib/core.dart` to your website / Play link.
 - Daily rewards/check-in use UTC days. The IP is the one Firebase sees; behind a shared mobile-data/NAT IP many real users share one address — raise `ipMax` if that causes false blocks.
