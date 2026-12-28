@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>__SITE_URL__/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+<url><loc>__SITE_URL__/about.html</loc></url>
+<url><loc>__SITE_URL__/contact.html</loc></url>
+<url><loc>__SITE_URL__/terms.html</loc></url>
+<url><loc>__SITE_URL__/blog/</loc></url>
+<url><loc>__SITE_URL__/blog/spot-reward-app-scams.html</loc></url>
+<url><loc>__SITE_URL__/blog/strong-passwords.html</loc></url>
+<url><loc>__SITE_URL__/blog/safe-apk-install.html</loc></url>
+<url><loc>__SITE_URL__/blog/in-app-coins.html</loc></url>
+<url><loc>__SITE_URL__/blog/referral-programs.html</loc></url>
+<url><loc>__SITE_URL__/blog/save-mobile-data.html</loc></url>
+<url><loc>__SITE_URL__/blog/free-apps-ads.html</loc></url>
+<url><loc>__SITE_URL__/blog/healthy-gaming.html</loc></url>
 </urlset>
