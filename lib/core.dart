@@ -12,7 +12,7 @@ final auth = FirebaseAuth.instance;
 const gold = Color(0xFFF5C542), green = Color(0xFF22C55E);
 const dayMs = 86400000;
 const kApi = String.fromEnvironment('API_URL'); // Cloudflare Worker URL, e.g. https://dbearn-api.NAME.workers.dev
-const appLink = 'https://example.com/dbearn'; // TODO: your website / Play Store link (used in referral links)
+const appLink = 'https://dbearn.com/app/'; // referral links: $appLink?ref=CODE
 const srcNames = {'shop': 'Shop purchase', 'mining': 'Mining', 'spin': 'Spin Wheel', 'scratch': 'Scratch Card', 'chest': 'Mystery Chest', 'catcher': 'Coin Catcher', 'checkin': 'Daily Check-in', 'bonus': 'Daily Bonus', 'promo': 'Promo', 'referral': 'Referral Bonuses', 'custom': 'Tasks'};
 
 List<Map<String, dynamic>> lst(dynamic v) => ((v as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();

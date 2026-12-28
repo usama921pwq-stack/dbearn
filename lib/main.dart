@@ -79,7 +79,13 @@ class _AuthPageState extends State<AuthPage> {
   Map<String, dynamic> st = {}; StreamSubscription? sub;
   bool get cash => kCashEnabled && st['mode'] == 'cash';
   @override
-  void initState() { super.initState(); sub = db.doc('settings/app').snapshots().listen((d) { if (mounted) setState(() => st = d.data() ?? {}); }); }
+  void initState() {
+    super.initState();
+    // opened from an invite link: go to Sign Up with the code filled in
+    final code = Uri.base.queryParameters['ref'] ?? '';
+    if (code.isNotEmpty) { ref.text = code; signup = true; }
+    sub = db.doc('settings/app').snapshots().listen((d) { if (mounted) setState(() => st = d.data() ?? {}); });
+  }
   @override
   void dispose() { sub?.cancel(); super.dispose(); }
   int ci = 0;
