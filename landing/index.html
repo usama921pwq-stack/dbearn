@@ -116,5 +116,21 @@ footer{color:#888;font-size:13px;text-align:center;padding:30px 0}
  h.textContent=android?"On Android: install the APK, or open the Web App and use Chrome ⋮ → Add to Home screen.":"On a PC or laptop the website opens in desktop layout. On your Android phone use the same links.";
  if(android){document.getElementById("apk").parentNode.insertBefore(document.getElementById("apk"),document.getElementById("web"))}
 </script>
+<script>
+// Admin switch "Install APK button": off shows "Coming soon" instead of the download links
+fetch('https://firestore.googleapis.com/v1/projects/dbearn-13956/databases/(default)/documents/settings/app?mask.fieldPaths=apkOn', { cache: 'no-store' })
+  .then(function (r) { return r.json(); })
+  .then(function (d) {
+    if (!d.fields || !d.fields.apkOn || d.fields.apkOn.booleanValue !== false) return;
+    document.querySelectorAll('a[href*="downloads/db-rewards.apk"]').forEach(function (a) {
+      var t = document.createElement('span');
+      t.className = a.className;
+      t.textContent = 'Get the Android app: Coming soon';
+      t.style.opacity = '0.7';
+      a.replaceWith(t);
+    });
+  })
+  .catch(function () {});
+</script>
 </body>
 </html>
