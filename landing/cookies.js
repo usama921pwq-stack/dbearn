@@ -1,5 +1,5 @@
 // Change this one line to your real email address:
-var CONTACT = 'email@gmail.com';
+var CONTACT = 'support@dbearn.com';
 (function () {
   var KEY = 'cookie-choice', choice = null;
   try { choice = localStorage.getItem(KEY); } catch (e) {}
