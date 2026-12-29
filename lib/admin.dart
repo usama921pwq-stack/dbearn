@@ -218,6 +218,7 @@ class _ConfigState extends State<ConfigTab> {
       part('📱 App', [
         textIn('App name', d, 'name'),
         onOff('🛠️ Maintenance mode', isOn(d!['maint']), (v) => d!['maint'] = v),
+        onOff('📲 Install APK button (off = Coming soon)', d!['apkOn'] != false, (v) => d!['apkOn'] = v),
         onOff('📢 Announcement', isOn(map('announce')['on']), (v) => map('announce')['on'] = v ? 1 : 0),
         textIn('Announcement text', map('announce'), 'text', lines: 2),
         onOff('💸 Top bar', isOn(map('soon')['on']), (v) => map('soon')['on'] = v ? 1 : 0),

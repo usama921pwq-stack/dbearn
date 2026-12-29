@@ -54,12 +54,17 @@ class _UserShellState extends State<UserShell> {
 class ApkBar extends StatelessWidget {
   const ApkBar({super.key});
   @override
-  Widget build(BuildContext c) => Container(
-        width: double.infinity, color: const Color(0xFF111111), padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Text('📲 Android app', style: TextStyle(fontWeight: FontWeight.w700)), const SizedBox(width: 12),
-          Btn('Install APK', () => downloadApk(c), wide: false, bc: BC.green),
-        ]),
+  Widget build(BuildContext c) => StreamBuilder(
+        stream: db.doc('settings/app').snapshots(),
+        builder: (c, snap) {
+          final show = snap.data?.data()?['apkOn'] != false; // switched by the admin
+          return Container(
+            width: double.infinity, color: const Color(0xFF111111), padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: show
+                ? [const Text('📲 Android app', style: TextStyle(fontWeight: FontWeight.w700)), const SizedBox(width: 12), Btn('Install APK', () => downloadApk(c), wide: false, bc: BC.green)]
+                : [const Flexible(child: Text('📲 Get the Android app: Coming soon', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700)))]),
+          );
+        },
       );
 }
 
