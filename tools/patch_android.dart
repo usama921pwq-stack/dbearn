@@ -19,7 +19,8 @@ void main(List<String> a) {
   File('$dir/android/app/proguard-rules.pro').writeAsStringSync('-keep class androidx.work.impl.WorkDatabase_Impl { <init>(); }\n', mode: FileMode.append);
   // Permanent signing key (upload.jks is written by the workflow from a secret).
   final gradle = File('$dir/android/app/build.gradle.kts');
-  if (File('$dir/android/app/upload.jks').existsSync()) {
+  final jks = File('$dir/android/app/upload.jks');
+  if (jks.existsSync() && jks.lengthSync() > 0) {
     var g = gradle.readAsStringSync();
     if (!g.contains('buildTypes {') || !g.contains('signingConfigs.getByName("debug")')) {
       stderr.writeln('Signing: build.gradle.kts has an unexpected layout');
@@ -37,6 +38,17 @@ void main(List<String> a) {
     buildTypes {''').replaceFirst('signingConfigs.getByName("debug")', 'signingConfigs.getByName("release")');
     gradle.writeAsStringSync(g);
   }
+  // DB EARN icon for the APK and the web app
+  final icons = '${File.fromUri(Platform.script).parent.path}/icons';
+  void icon(String name, String to) {
+    if (File('$icons/$name.png').existsSync() && File(to).parent.existsSync()) File('$icons/$name.png').copySync(to);
+  }
+  for (final n in ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+    icon(n, '$dir/android/app/src/main/res/mipmap-$n/ic_launcher.png');
+  }
+  for (final n in ['Icon-192', 'Icon-maskable-192']) { icon('web192', '$dir/web/icons/$n.png'); }
+  for (final n in ['Icon-512', 'Icon-maskable-512']) { icon('web512', '$dir/web/icons/$n.png'); }
+  icon('favicon', '$dir/web/favicon.png');
   // Firebase: google-services Gradle plugin (only if google-services.json was added)
   if (File('$dir/android/app/google-services.json').existsSync()) {
     void addPlugin(File f, bool kts, bool inSettings) {
