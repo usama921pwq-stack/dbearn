@@ -42,7 +42,7 @@ class _UserShellState extends State<UserShell> {
           ? Row(children: [
               NavigationRail(selectedIndex: i, onDestinationSelected: (v) => setState(() => i = v), labelType: NavigationRailLabelType.all, destinations: items.map((e) => NavigationRailDestination(icon: Text(e[0], style: const TextStyle(fontSize: 22)), label: Text(e[1]))).toList()),
               const VerticalDivider(width: 1),
-              Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: content))),
+              Expanded(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: content))),
             ])
           : content,
       bottomNavigationBar: wide ? null : NavigationBar(selectedIndex: i, onDestinationSelected: (v) => setState(() => i = v), destinations: items.map((e) => NavigationDestination(icon: Text(e[0], style: const TextStyle(fontSize: 22)), label: e[1])).toList()),
@@ -84,7 +84,7 @@ class HomeTab extends StatelessWidget {
       Hero3([
         Wrap(spacing: 8, children: [Chip(label: Text('💎 ${x.tier['n']} · ${x.mult.toStringAsFixed(1)}x')), if (x.cash) const Chip(label: Text('🟢 USD LIVE'))]),
         const SizedBox(height: 8), const Text('Total DB Coin Balance'),
-        Text('${x.bal} DB', style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w900)),
+        CountUp(x.bal, style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w900)),
         Text(x.cash ? '≈ ${x.usd(x.bal)} · 1 USDT = ${x.rate} DB' : 'In-app reward coins'),
       ]),
       if (x.u['refBy'] != null && x.u['refOk'] != true) Glass(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -382,7 +382,7 @@ class ShopTab extends StatelessWidget {
   Widget build(BuildContext c) {
     final items = lst(x.s['shop']);
     return ListView(children: [
-      Hero3([const Text('Your DB coins'), Text('${x.bal} DB', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900)), const Text('In-app reward coins')]),
+      Hero3([const Text('Your DB coins'), CountUp(x.bal, style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900)), const Text('In-app reward coins')]),
       Glass(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         h('🛍️ Rewards Shop'),
         if (items.isEmpty) mu('Shop is empty'),

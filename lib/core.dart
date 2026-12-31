@@ -18,7 +18,70 @@ const srcNames = {'shop': 'Shop purchase', 'mining': 'Mining', 'spin': 'Spin Whe
 List<Map<String, dynamic>> lst(dynamic v) => ((v as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
 int n0(dynamic v) => v is num ? v.toInt() : 0;
 bool on(dynamic v) => v == true || v == 1;
-void snack(BuildContext c, String m) { if (c.mounted) ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m))); }
+void snack(BuildContext c, String m) {
+  if (!c.mounted) return;
+  final won = RegExp(r'\+\s*\d').hasMatch(m) || m.contains('Bought');
+  if (won) coinBurst(c);
+  ScaffoldMessenger.of(c)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating, backgroundColor: Colors.transparent, elevation: 0, duration: const Duration(seconds: 3),
+      content: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 450), curve: Curves.easeOutBack,
+        builder: (_, v, w) => Transform.translate(offset: Offset(0, 40 * (1 - v)), child: Transform.scale(scale: .85 + .15 * v, child: w)),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            decoration: BoxDecoration(color: const Color(0xFFF4F4F5), borderRadius: BorderRadius.circular(30), boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 8))]),
+            child: Text('${won ? '🪙 ' : ''}$m', textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF111111), fontWeight: FontWeight.w700)),
+          ),
+        ),
+      ),
+    ));
+}
+
+/// coins fly up from the lower middle of the screen
+void coinBurst(BuildContext c) {
+  final overlay = Overlay.maybeOf(c, rootOverlay: true);
+  if (overlay == null) return;
+  late OverlayEntry e;
+  e = OverlayEntry(
+    builder: (ctx) => IgnorePointer(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 1100), curve: Curves.easeOut,
+        onEnd: () => e.remove(),
+        builder: (ctx, t, _) {
+          final size = MediaQuery.of(ctx).size;
+          return Stack(children: [
+            for (var i = 0; i < 18; i++)
+              Positioned(
+                left: size.width / 2 - 14 + (i - 8.5) * 18 * t,
+                top: size.height * .72 - (220 + (i * 53) % 190) * t + 160 * t * t,
+                child: Opacity(
+                  opacity: (1 - t * t).clamp(0.0, 1.0).toDouble(),
+                  child: Transform.rotate(angle: t * 6 + i, child: const Text('🪙', style: TextStyle(fontSize: 26, decoration: TextDecoration.none))),
+                ),
+              ),
+          ]);
+        },
+      ),
+    ),
+  );
+  overlay.insert(e);
+}
+
+/// balance that counts up to the new value
+class CountUp extends StatelessWidget {
+  const CountUp(this.value, {super.key, this.style, this.suffix = ' DB'});
+  final num value;
+  final TextStyle? style;
+  final String suffix;
+  @override
+  Widget build(BuildContext c) => TweenAnimationBuilder<double>(
+        tween: Tween(end: value.toDouble()), duration: const Duration(milliseconds: 900), curve: Curves.easeOutCubic,
+        builder: (_, v, __) => Text('${v.round()}$suffix', style: style),
+      );
+}
 String fmt(int ms) { final s = (ms / 1000).ceil(); return '${s ~/ 3600}h ${(s % 3600) ~/ 60}m ${s % 60}s'; }
 
 /// Calls the Worker server. Returns null (and shows the message) on error.
@@ -176,19 +239,46 @@ class Glass extends StatelessWidget {
 }
 
 /// Gold/green hero card
-class Hero3 extends StatelessWidget {
+class Hero3 extends StatefulWidget {
   final List<Widget> kids;
   const Hero3(this.kids, {super.key});
   @override
-  Widget build(BuildContext c) => Container(
+  State<Hero3> createState() => _Hero3State();
+}
+
+class _Hero3State extends State<Hero3> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
+  @override
+  void dispose() { a.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext c) => Stack(children: [
+        SizedBox(width: double.infinity, child: Container(
         margin: const EdgeInsets.fromLTRB(12, 10, 12, 6), padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(26),
           gradient: const LinearGradient(colors: [Color(0xFFF9D776), Color(0xFFE0A516), Color(0xFF6FCF6A)], begin: Alignment.topLeft, end: Alignment.bottomRight),
           boxShadow: const [BoxShadow(color: Color(0x33F5C542), blurRadius: 30, offset: Offset(0, 14))],
         ),
-        child: DefaultTextStyle(style: const TextStyle(color: Color(0xFF1A1200), fontWeight: FontWeight.w700), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: kids)),
-      );
+        child: DefaultTextStyle(style: const TextStyle(color: Color(0xFF1A1200), fontWeight: FontWeight.w700), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: widget.kids)),
+      )),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: AnimatedBuilder(
+                  animation: a,
+                  builder: (_, __) => FractionalTranslation(
+                    translation: Offset(a.value * 3 - 1.5, 0),
+                    child: const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0x00FFFFFF), Color(0x55FFFFFF), Color(0x00FFFFFF)], stops: [.35, .5, .65]))),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]);
 }
 
 Widget iconBadge(String e, Color c, {double s = 38}) => Container(

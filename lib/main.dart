@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'admin.dart';
 import 'ads.dart';
 import 'core.dart';
+import 'splash.dart';
 import 'update.dart';
 import 'user.dart';
 
@@ -21,7 +22,7 @@ class App extends StatelessWidget {
   const App({super.key});
   @override
   Widget build(BuildContext c) => MaterialApp(
-        builder: (c, child) => UpdateGate(child!),
+        builder: (c, child) => SplashGate(UpdateGate(child!)),
         title: 'DB EARN',
         debugShowCheckedModeBanner: false,
         theme: ThemeData.dark().copyWith(
