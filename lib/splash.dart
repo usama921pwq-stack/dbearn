@@ -59,15 +59,7 @@ class _SplashState extends State<SplashGate> with SingleTickerProviderStateMixin
                     Column(mainAxisSize: MainAxisSize.min, children: [
                       Transform.scale(
                         scale: part(0, .45, Curves.elasticOut),
-                        child: Container(
-                          width: 130, height: 130, alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle, color: const Color(0xFF0873E4),
-                            border: Border.all(color: const Color(0xFF33AEFC), width: 6),
-                            boxShadow: const [BoxShadow(color: Color(0x880873E4), blurRadius: 40)],
-                          ),
-                          child: const Text('DB', style: TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.w900)),
-                        ),
+                        child: const LogoMark(size: 140),
                       ),
                       const SizedBox(height: 22),
                       Opacity(

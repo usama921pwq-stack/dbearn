@@ -434,3 +434,23 @@ class Rise extends StatelessWidget {
         builder: (_, v, w) => Opacity(opacity: v.clamp(0, 1).toDouble(), child: Transform.translate(offset: Offset(0, 30 * (1 - v)), child: w)),
       );
 }
+
+/// DB EARN logo: blue DB coin (drawn, no asset needed).
+class LogoMark extends StatelessWidget {
+  const LogoMark({super.key, this.size = 90});
+  final double size;
+  @override
+  Widget build(BuildContext c) => Container(
+        width: size, height: size, padding: EdgeInsets.all(size * .053),
+        decoration: const BoxDecoration(color: Color(0xFF064CA8), shape: BoxShape.circle, boxShadow: [BoxShadow(color: Color(0x660873E4), blurRadius: 24)]),
+        child: Container(
+          padding: EdgeInsets.all(size * .064),
+          decoration: const BoxDecoration(color: Color(0xFF0873E4), shape: BoxShape.circle),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFF33AEFC), width: size * .032)),
+            child: Text('DB', textScaler: TextScaler.noScaling, style: TextStyle(color: Colors.white, fontSize: size * .38, height: 1, fontWeight: FontWeight.w900, decoration: TextDecoration.none)),
+          ),
+        ),
+      );
+}

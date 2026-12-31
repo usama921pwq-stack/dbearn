@@ -146,7 +146,7 @@ class _AuthPageState extends State<AuthPage> {
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(16), children: [
             soonBar(st), const SizedBox(height: 20),
-            Center(child: Container(width: 84, height: 84, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFC58F0A), width: 6), gradient: const RadialGradient(colors: [Color(0xFFFFF3B0), gold, Color(0xFF9A7208)])), child: const Text('DB', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF6B4E00))))),
+            const Center(child: LogoMark(size: 110)),
             const SizedBox(height: 8),
             Center(child: Text('${st['name'] ?? 'DB EARN'}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: gold))),
             Center(child: Text(cash ? '⛏️ Mine daily · 🎡 Play games · 💸 Cash out' : '⛏️ Mine daily · 🎡 Play games · 🛍️ Spend in the shop', style: const TextStyle(color: Colors.white54))),
