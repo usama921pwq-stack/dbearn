@@ -7,7 +7,8 @@ export const isVip = (u, cf) => String(u.title || '').includes('VIP') ||
   (cf.tiers || []).some((t) => String(t.n).includes('VIP') && (u.refs || 0) >= t.r);
 
 const redeemPromo = (req) => run(req, async (t, ref, u, cf, p) => {
-  const pr = (await t.get(req.db.doc('admin/promo'))).data() || {};
+  const promoRef = req.db.doc('admin/promo');
+  const pr = (await t.get(promoRef)).data() || {};
   const code = String(req.data.code || '').trim().toUpperCase();
   const is = (c) => !!c && String(c).trim().toUpperCase() === code;
   const vipCode = is(pr.vipCode);
@@ -16,6 +17,11 @@ const redeemPromo = (req) => run(req, async (t, ref, u, cf, p) => {
   const used = u.used || [];
   if (used.some((c) => String(c).toUpperCase() === code)) throw new HttpsError('failed-precondition', 'Already used');
   const n = +(vipCode ? pr.vipCoins : pr.coins) || 0;
+  // how many users may redeem this code (0 = no limit)
+  const max = +(vipCode ? pr.vipMaxUses : pr.maxUses) || 0;
+  const countKey = vipCode ? 'vipUsedCount' : 'usedCount';
+  if (max > 0 && (+pr[countKey] || 0) >= max) throw new HttpsError('failed-precondition', 'This code has reached its user limit');
+  t.update(promoRef, { [countKey]: FV.increment(1) });
   p.used = [...used, code];
   credit(t, ref, p, 'promo', n);
   return { n };
@@ -28,7 +34,10 @@ const buyItem = (req) => run(req, async (t, ref, u, cf, p) => {
   const cost = Math.max(0, Math.floor(+it.cost) || 0);
   if ((u.bal || 0) < cost) throw new HttpsError('failed-precondition', 'Not enough DB');
   p.bal = FV.increment(-cost); p.bought = FV.increment(1);
-  if (it.type === 'pass') p.pass = FV.increment(Math.floor(+it.val) || 1);
+  if (it.type === 'pass') {
+    if (!Object.keys(u.cdt || {}).some((k) => cdLeft(u, k) > 0)) throw new HttpsError('failed-precondition', 'Everything is already ready');
+    p.cdt = {}; p.adN = 0; // all games, ads and mining are ready again
+  }
   else p.title = String(it.val || it.n).slice(0, 30);
   t.set(ref.collection('activity').doc(), { s: 'shop', n: -cost, t: Date.now() });
 });

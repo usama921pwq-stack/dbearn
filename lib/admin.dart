@@ -257,22 +257,26 @@ class PromoTab extends StatefulWidget {
   State<PromoTab> createState() => _PromoState();
 }
 class _PromoState extends State<PromoTab> {
-  final f = {for (final k in ['code', 'coins', 'vipCode', 'vipCoins']) k: TextEditingController()};
+  final f = {for (final k in ['code', 'coins', 'maxUses', 'vipCode', 'vipCoins', 'vipMaxUses']) k: TextEditingController()};
+  int used = 0, vipUsed = 0;
   @override
   void initState() { super.initState(); send({}, load: true); }
   Future<void> send(Map<String, dynamic> d, {bool load = false}) async {
     final Map<String, dynamic>? r = load ? (await db.doc('admin/promo').get()).data() : await call(context, 'adminPromo', d);
     if (r == null || !mounted) return;
     f.forEach((k, v) => v.text = '${r[k] ?? ''}');
+    setState(() { used = (r['usedCount'] as num?)?.toInt() ?? 0; vipUsed = (r['vipUsedCount'] as num?)?.toInt() ?? 0; });
     if (!load) snack(context, 'Saved');
   }
   Widget field(String k, String label) => Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(controller: f[k], decoration: InputDecoration(labelText: label)));
   @override
   Widget build(BuildContext c) => ListView(padding: const EdgeInsets.all(12), children: [
         h('🎟️ Regular users'), field('code', 'Promo code'), field('coins', 'Coins'),
+        field('maxUses', 'How many users can use it (0 = no limit)'), mu('Used by $used users'),
         Btn('🎲 Auto code', () => send({'generate': 'normal'}), bc: BC.purple),
         const SizedBox(height: 16),
         h('👑 VIP members'), field('vipCode', 'VIP code'), field('vipCoins', 'VIP coins'),
+        field('vipMaxUses', 'How many VIP users can use it (0 = no limit)'), mu('Used by $vipUsed users'),
         Btn('🎲 Auto VIP code', () => send({'generate': 'vip'}), bc: BC.purple),
         const SizedBox(height: 16),
         Btn('💾 Save', () => send({for (final e in f.entries) e.key: e.value.text.trim()}), bc: BC.green),

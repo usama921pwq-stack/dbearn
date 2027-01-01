@@ -67,11 +67,15 @@ async function adminPromo({ auth, data, db }) {
   const ref = db.doc('admin/promo');
   if (data.generate) {
     const field = data.generate === 'vip' ? 'vipCode' : 'code';
-    await ref.set({ [field]: (field === 'vipCode' ? 'VIP' : 'DB') + randomText(6) }, { merge: true });
+    const counter = field === 'vipCode' ? 'vipUsedCount' : 'usedCount';
+    await ref.set({ [field]: (field === 'vipCode' ? 'VIP' : 'DB') + randomText(6), [counter]: 0 }, { merge: true });
   } else {
     const p = {};
     for (const k of ['code', 'vipCode']) if (k in data) p[k] = String(data[k]).trim().toUpperCase().slice(0, 30);
-    for (const k of ['coins', 'vipCoins']) if (k in data) p[k] = Math.max(0, Math.floor(+data[k] || 0));
+    for (const k of ['coins', 'vipCoins', 'maxUses', 'vipMaxUses']) if (k in data) p[k] = Math.max(0, Math.floor(+data[k] || 0));
+    const old = (await ref.get()).data() || {};
+    if ('code' in p && p.code !== old.code) p.usedCount = 0; // a new code starts counting again
+    if ('vipCode' in p && p.vipCode !== old.vipCode) p.vipUsedCount = 0;
     await ref.set(p, { merge: true });
   }
   return (await ref.get()).data() || {};
