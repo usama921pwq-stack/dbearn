@@ -41,6 +41,7 @@ class _SpinState extends State<SpinGame> {
         const Text('▼', style: TextStyle(fontSize: 28, color: gold)),
         AnimatedRotation(turns: turns, duration: const Duration(seconds: 4), curve: Curves.easeOutCubic, child: CustomPaint(size: const Size(240, 240), painter: WheelPainter(prizes))),
         const SizedBox(height: 12),
+        if (result != null) WinPop(result!),
         Btn(result ?? (busy ? 'Spinning…' : 'SPIN'), busy ? null : spin, bc: BC.purple),
         closeBtn(c),
       ]);
@@ -81,7 +82,7 @@ class _ScratchState extends State<ScratchGame> {
   @override
   Widget build(BuildContext c) => Column(mainAxisSize: MainAxisSize.min, children: [
         h('🎫 Lucky Scratch Card'),
-        if (loading) const CircularProgressIndicator() else SizedBox(width: 260, height: 130, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(children: [
+        if (loading) const Padding(padding: EdgeInsets.all(30), child: CoinSpin(size: 60)) else SizedBox(width: 260, height: 130, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Stack(children: [
           Container(color: const Color(0xFF0F0F0F), alignment: Alignment.center, child: Text('🪙 $prize DB', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: gold))),
           if (!shown) GestureDetector(
             onPanUpdate: (d) { setState(() { pts.add(d.localPosition); cells.add((d.localPosition.dx ~/ 26) * 10 + d.localPosition.dy ~/ 26); if (cells.length > 22) shown = true; }); },
@@ -89,7 +90,7 @@ class _ScratchState extends State<ScratchGame> {
             child: CustomPaint(size: const Size(260, 130), painter: CoverPainter(pts)),
           ),
         ]))),
-        mu(shown ? '🎉 Added to your balance!' : 'Scratch with your finger'),
+        if (shown) WinPop('🎉 +$prize DB') else mu('Scratch with your finger'),
         closeBtn(c),
       ]);
 }
@@ -130,6 +131,7 @@ class _ChestState extends State<ChestGame> {
         h('🎁 Mystery Chest'), mu('Pick one chest'), const SizedBox(height: 12),
         Row(children: List.generate(3, (i) => Expanded(child: GestureDetector(onTap: () => pick(i), child: Container(margin: const EdgeInsets.all(4), padding: const EdgeInsets.symmetric(vertical: 18), alignment: Alignment.center, decoration: BoxDecoration(color: opened == i ? const Color(0xFF2A2208) : const Color(0xFF222222), borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Colors.black, blurRadius: 10, offset: Offset(0, 6))]), child: Text(opened == i ? '💎\n$prize' : '🎁', textAlign: TextAlign.center, style: TextStyle(fontSize: opened == i ? 18 : 44, fontWeight: FontWeight.w800)))))),
         ),
+        if (prize != null) WinPop('🎉 +$prize DB') else if (busy) const CoinSpin(),
         closeBtn(c),
       ]);
 }
@@ -174,6 +176,7 @@ class _CatcherState extends State<CatcherGame> {
   @override
   Widget build(BuildContext c) => Column(mainAxisSize: MainAxisSize.min, children: [
         h('🪙 Coin Catcher'), mu(done ? (result ?? 'Claiming…') : 'Score $score · ${(left / 1000).ceil()}s · drag the basket, avoid 💣'),
+        if (done && result != null) WinPop(result!) else if (done) const CoinSpin(size: 48),
         const SizedBox(height: 8),
         GestureDetector(
           onPanDown: (d) => setState(() => bx = d.localPosition.dx.clamp(28, 262).toDouble()),

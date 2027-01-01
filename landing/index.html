@@ -142,8 +142,10 @@ fetch('https://firestore.googleapis.com/v1/projects/dbearn-13956/databases/(defa
     document.querySelectorAll('a[href*="downloads/db-rewards.apk"]').forEach(function (a) {
       var t = document.createElement('span');
       t.className = a.className;
-      t.textContent = 'Get the Android app: Coming soon';
-      t.style.opacity = '0.7';
+      // the bottom bar already says "Get the Android app"
+      var around = a.parentNode.textContent.replace(a.textContent, '');
+      t.textContent = around.indexOf('Get the Android app') > -1 ? 'Coming soon' : 'Get the Android app: Coming soon';
+      t.style.cssText = 'opacity:.75;display:inline-block;align-self:center;background:#222;color:#eee;box-shadow:none;border:1px solid #f5c54255;border-radius:14px;padding:12px 18px';
       a.replaceWith(t);
     });
   })

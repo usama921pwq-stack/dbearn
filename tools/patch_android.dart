@@ -49,6 +49,36 @@ void main(List<String> a) {
   for (final n in ['Icon-192', 'Icon-maskable-192']) { icon('web192', '$dir/web/icons/$n.png'); }
   for (final n in ['Icon-512', 'Icon-maskable-512']) { icon('web512', '$dir/web/icons/$n.png'); }
   icon('favicon', '$dir/web/favicon.png');
+  // Web app: show an animated logo while a slow connection is still loading it
+  final page = File('$dir/web/index.html');
+  if (page.existsSync() && !page.readAsStringSync().contains('id="boot"')) {
+    var html = page.readAsStringSync();
+    html = html.replaceFirst('</head>', '''<style>html,body{background:#0a0a0a}#boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0a0a0a;color:#f5c542;font:800 26px system-ui,sans-serif;z-index:10;overflow:hidden}#boot img{width:110px;height:110px;border-radius:50%;animation:bp 1.1s ease-in-out infinite}#bar{width:240px;height:18px;border-radius:20px;background:#1c1c1c;overflow:hidden;position:relative}#fill{height:100%;width:1%;border-radius:20px;background:linear-gradient(90deg,#064ca8,#33aefc);transition:width .15s}#bar u{position:absolute;bottom:-8px;width:8px;height:8px;border-radius:50%;background:#ffffffaa;animation:up 1s ease-in infinite}#boot b{position:absolute;bottom:-40px;border-radius:50%;background:#33aefc33;border:1px solid #33aefc88;animation:fl 4s linear infinite}#pc{font-size:22px;color:#fff}@keyframes bp{50%{transform:scale(1.1)}}@keyframes up{to{transform:translateY(-30px);opacity:0}}@keyframes fl{to{transform:translateY(-110vh)}}</style>
+</head>''');
+    html = html.replaceFirst('<body>', '''<body>
+<div id="boot"><img src="icons/Icon-192.png" alt="DB EARN"><div>DB EARN</div><div id="bar"><div id="fill"></div></div><div id="pc">1%</div></div>
+<script>(function () {
+  var box = document.getElementById('boot'), bar = document.getElementById('bar'), p = 1;
+  for (var i = 0; i < 14; i++) {
+    var b = document.createElement('b'), size = 10 + (i * 7) % 26;
+    b.style.cssText = 'left:' + ((i * 71) % 100) + '%;width:' + size + 'px;height:' + size + 'px;animation-delay:' + (-(i % 7) * 0.6) + 's';
+    box.appendChild(b);
+  }
+  for (var k = 0; k < 7; k++) {
+    var u = document.createElement('u');
+    u.style.cssText = 'left:' + (8 + k * 13) + '%;animation-delay:' + (k * 0.17) + 's';
+    bar.appendChild(u);
+  }
+  function show(n) { document.getElementById('fill').style.width = n + '%'; document.getElementById('pc').textContent = Math.floor(n) + '%'; }
+  // the real size is unknown, so climb towards 95% and finish when the app draws its first frame
+  var timer = setInterval(function () { p = Math.min(95, p + Math.max(0.2, (95 - p) * 0.04)); show(p); }, 120);
+  window.addEventListener('flutter-first-frame', function () {
+    clearInterval(timer); show(100);
+    setTimeout(function () { box.remove(); }, 250);
+  });
+})();</script>''');
+    page.writeAsStringSync(html);
+  }
   // Firebase: google-services Gradle plugin (only if google-services.json was added)
   if (File('$dir/android/app/google-services.json').existsSync()) {
     void addPlugin(File f, bool kts, bool inSettings) {

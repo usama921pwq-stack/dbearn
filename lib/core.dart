@@ -212,7 +212,7 @@ class _BtnState extends State<Btn> {
             // Stack keeps the button size the same while the spinner shows
             child: Stack(alignment: Alignment.center, children: [
               Opacity(opacity: busy ? 0 : 1, child: label),
-              if (busy) SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: bc.fg)),
+              if (busy) const CoinSpin(size: 20),
             ]),
           ),
         ),
@@ -451,6 +451,57 @@ class LogoMark extends StatelessWidget {
             decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFF33AEFC), width: size * .032)),
             child: Text('DB', textScaler: TextScaler.noScaling, style: TextStyle(color: Colors.white, fontSize: size * .38, height: 1, fontWeight: FontWeight.w900, decoration: TextDecoration.none)),
           ),
+        ),
+      );
+}
+
+/// flipping coin used while the server works
+class CoinSpin extends StatefulWidget {
+  const CoinSpin({super.key, this.size = 40});
+  final double size;
+  @override
+  State<CoinSpin> createState() => _CoinSpinState();
+}
+
+class _CoinSpinState extends State<CoinSpin> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 800))..repeat();
+  @override
+  void dispose() { a.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext c) => SizedBox(
+        width: widget.size, height: widget.size,
+        child: AnimatedBuilder(
+          animation: a,
+          builder: (_, child) => Transform(alignment: Alignment.center, transform: Matrix4.identity()..setEntry(3, 2, .002)..rotateY(a.value * 6.2832), child: child),
+          child: FittedBox(child: const Text('🪙')),
+        ),
+      );
+}
+
+/// win banner: pops in and throws coins
+class WinPop extends StatefulWidget {
+  const WinPop(this.text, {super.key});
+  final String text;
+  @override
+  State<WinPop> createState() => _WinPopState();
+}
+
+class _WinPopState extends State<WinPop> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.text.contains('+')) {
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) coinBurst(context); });
+    }
+  }
+  @override
+  Widget build(BuildContext c) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1), duration: const Duration(milliseconds: 900), curve: Curves.elasticOut,
+        builder: (_, v, child) => Transform.scale(scale: v, child: child),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 10), padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(30), gradient: const LinearGradient(colors: [Color(0xFFFDE047), Color(0xFF22C55E)]), boxShadow: const [BoxShadow(color: Color(0x99F5C542), blurRadius: 28)]),
+          child: Text(widget.text, style: const TextStyle(color: Color(0xFF1A1200), fontSize: 24, fontWeight: FontWeight.w900)),
         ),
       );
 }
